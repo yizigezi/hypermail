@@ -3,7 +3,6 @@
   "appid": "8026111800000003",
   "version": "0.1.0",
   "description": "Outlook-capable email client for Youdao Dictionary Pen",
-  "icon": "app_icon.png",
   "license": "GPL-3.0",
   "quickjs": {
     "version": "20200705",
