@@ -6,7 +6,6 @@ WORK="$ROOT/native/.build-credential"
 PREFIX="$WORK/target"
 OPENSSL_VERSION="3.5.4"
 TARGET="arm-linux-gnueabihf.2.23"
-TOOLCHAIN="arm-linux-gnueabihf-"
 
 if command -v zig >/dev/null 2>&1; then
   ZIG_CMD=(zig)
@@ -26,8 +25,8 @@ if [ ! -d "openssl-$OPENSSL_VERSION" ]; then
 fi
 
 CC="${ZIG_CMD[*]} cc -target $TARGET"
-AR="${TOOLCHAIN}ar"
-RANLIB="${TOOLCHAIN}ranlib"
+AR="${AR:-ar}"
+RANLIB="${RANLIB:-ranlib}"
 
 cd "$WORK/openssl-$OPENSSL_VERSION"
 if [ ! -f "$PREFIX/lib/libcrypto.a" ]; then
