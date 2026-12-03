@@ -53,11 +53,11 @@
 export default {
   methods: {
     openAuth() {
-      try { $falcon.router.push({ url: 'pages/auth/auth' }) }
+      try { $falcon.router.push({ uri: 'pages/auth/auth' }) }
       catch (err) { console.log('[HyperMail] open auth:', err) }
     },
     openSettings() {
-      try { $falcon.router.push({ url: 'pages/settings/settings' }) }
+      try { $falcon.router.push({ uri: 'pages/settings/settings' }) }
       catch (err) { console.log('[HyperMail] open settings:', err) }
     }
   }
