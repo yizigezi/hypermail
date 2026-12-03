@@ -12,8 +12,8 @@
 
 ## PR-2 — Microsoft authentication
 - Implement device authorization, token restoration, access-token refresh and login state.
-- Token persistence currently uses the HyperFile-style userdisk JSON store; it is not encrypted and is not production-safe for refresh tokens.
-- Replace it with a verified secure credential store before production use.
+- Store refresh tokens through the native `hyperCredential` module and an encrypted credential file.
+- Verify plugin packaging, unlock/lock behavior, corruption handling and password recovery limitations on X5 before production use.
 
 ## PR-3 — Outlook inbox
 - Load inbox messages, paging, read/unread state and message detail.
@@ -30,3 +30,15 @@
 - Target Youdao X5 landscape 800×254, ARMv7 Buildroot and QuickJS.
 - Avoid Node.js APIs and blocking UI-thread network calls.
 - Keep Graph/OAuth code independent of Falcon-specific transport.
+
+
+## UI / authentication flow
+- Home page is a horizontal card shelf following HyperFile's Material 3 card layout.
+- Microsoft authentication is a separate page with explicit credential-vault and device-code steps.
+- Keep device-code polling on the auth page; pause while hidden and cancel on page destruction.
+- Inbox and compose cards remain clearly marked as not implemented until their Graph UI is connected.
+
+## Native credential plugin
+- `native/build-credential-plugin-armv7.sh` builds `libs/libjsapi_hypercredential.so` for ARMv7 / glibc 2.23.
+- CI builds the native plugin before the AMR package so the dynamic module can be included.
+- Local unit tests mock the provider; native encryption and firmware module loading still require X5 testing.
