@@ -14,7 +14,7 @@ function loadClass(relativePath, className) {
 
 const DeviceCodeAuth = loadClass('src/services/oauth/device-code.js', 'DeviceCodeAuth')
 const TokenManager = loadClass('src/services/oauth/token-manager.js', 'TokenManager')
-const FileTokenStore = loadClass('src/services/oauth/token-store.js', 'FileTokenStore')
+const PersistentTokenStore = loadClass('src/services/oauth/token-store.js', 'PersistentTokenStore')
 
 const config = {
   clientId: 'test-client-id',
@@ -118,31 +118,92 @@ async function testRevokedRefreshTokenSignsOut() {
   assert.equal(manager.getStatus().isSignedIn, false)
 }
 
-async function testFileTokenStore() {
-  const files = {}
-  const fsModule = {
-    async exists(file) { return Object.prototype.hasOwnProperty.call(files, file) },
-    async mkdir() {},
-    async readFile(file) { return files[file] },
-    async writeFile(file, value) { files[file] = value },
-    async unlink(file) { delete files[file] }
+async function testPromiseStorageTokenStore() {
+  const values = {}
+  const calls = []
+  const storageModule = {
+    default: {
+      async getStorage(key) {
+        calls.push(['get', key])
+        return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : null
+      },
+      async setStorage(key, value) {
+        calls.push(['set', key])
+        values[key] = value
+      },
+      async deleteStorage(key) {
+        calls.push(['delete', key])
+        delete values[key]
+      }
+    }
   }
-  const store = new FileTokenStore(fsModule, '/data/oauth-tokens.json')
+  const store = new PersistentTokenStore(storageModule, 'hypermail.tokens')
   assert.equal(await store.load(), null)
   const tokens = { refreshToken: 'refresh-test', scope: 'mail.read' }
   await store.save(tokens)
   assert.deepEqual(JSON.parse(JSON.stringify(await store.load())), tokens)
+  assert.deepEqual(calls, [
+    ['get', 'hypermail.tokens'],
+    ['set', 'hypermail.tokens'],
+    ['get', 'hypermail.tokens']
+  ])
   await store.clear()
   assert.equal(await store.load(), null)
+  assert.equal(calls[calls.length - 2][0], 'delete')
+  assert.equal(calls[calls.length - 1][0], 'get')
+}
 
-  const failingStore = new FileTokenStore({
-    async exists() { return true },
-    async mkdir() {},
-    async readFile() { throw new Error('permission denied') },
-    async writeFile() {},
-    async unlink() {}
-  }, '/data/oauth-tokens.json')
-  await assert.rejects(failingStore.load(), error => error.code === 'TOKEN_STORE_READ_FAILED')
+async function testCallbackStorageTokenStore() {
+  const values = {}
+  const storageModule = {
+    get({ key, success }) {
+      success(Object.prototype.hasOwnProperty.call(values, key) ? values[key] : null)
+    },
+    set({ key, value, success }) {
+      values[key] = value
+      success()
+    },
+    delete({ key, success }) {
+      delete values[key]
+      success()
+    }
+  }
+  const store = new PersistentTokenStore(storageModule, 'hypermail.tokens')
+  const tokens = { refreshToken: 'refresh-callback', scope: 'mail.read' }
+  await store.save(tokens)
+  assert.deepEqual(JSON.parse(JSON.stringify(await store.load())), tokens)
+  await store.clear()
+  assert.equal(await store.load(), null)
+}
+
+async function testTokenStorageFailures() {
+  const readFailure = new PersistentTokenStore({
+    async getStorage() { throw new Error('storage unavailable') },
+    async setStorage() {}
+  })
+  await assert.rejects(readFailure.load(), error => error.code === 'TOKEN_STORE_READ_FAILED')
+
+  const writeFailure = new PersistentTokenStore({
+    async getStorage() { return null },
+    async setStorage() { throw new Error('write failed') }
+  })
+  await assert.rejects(writeFailure.save({ refreshToken: 'not-logged' }),
+    error => error.code === 'TOKEN_STORE_WRITE_FAILED' && !error.message.includes('not-logged'))
+
+  const callbackFailure = new PersistentTokenStore({
+    get({ fail }) { fail('not-logged', 'permission-denied') },
+    set() {}
+  })
+  await assert.rejects(callbackFailure.load(), error => error.code === 'TOKEN_STORE_READ_FAILED')
+
+  const unsupportedStorage = new PersistentTokenStore({})
+  await assert.rejects(unsupportedStorage.load(), error => error.code === 'TOKEN_STORE_UNAVAILABLE')
+
+  const corruptStorage = new PersistentTokenStore({
+    async getStorage() { return '{invalid' },
+    async setStorage() {}
+  })
+  await assert.rejects(corruptStorage.load(), error => error.code === 'TOKEN_STORE_CORRUPT')
 }
 
 async function main() {
@@ -150,7 +211,9 @@ async function main() {
   await testDeviceCodeErrors()
   await testTokenPersistenceAndRefresh()
   await testRevokedRefreshTokenSignsOut()
-  await testFileTokenStore()
+  await testPromiseStorageTokenStore()
+  await testCallbackStorageTokenStore()
+  await testTokenStorageFailures()
   console.log('OAuth service tests passed')
 }
 
