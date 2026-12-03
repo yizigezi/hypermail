@@ -380,7 +380,7 @@ export default {
       try { $falcon.router.back() } catch (err) { logger.error('back to home failed', err) }
     },
     openSettings() {
-      try { $falcon.router.push({ url: 'pages/settings/settings' }) }
+      try { $falcon.router.push({ uri: 'pages/settings/settings' }) }
       catch (err) { logger.error('open settings failed', err) }
     }
   }
