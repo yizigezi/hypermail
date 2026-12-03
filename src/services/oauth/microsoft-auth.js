@@ -1,7 +1,7 @@
 import { request } from '../http/falcon-request.js'
 import { GRAPH_SCOPES, MICROSOFT_CLIENT_ID, OAUTH_BASE_URL } from '../../config/mail.js'
 import { DeviceCodeAuth } from './device-code.js'
-import { FileTokenStore } from './token-store.js'
+import { EncryptedTokenStore } from './token-store.js'
 import { TokenManager } from './token-manager.js'
 
 const config = {
@@ -11,4 +11,4 @@ const config = {
 }
 
 export const deviceCodeAuth = new DeviceCodeAuth(request, config)
-export const tokenManager = new TokenManager(deviceCodeAuth, new FileTokenStore())
+export const tokenManager = new TokenManager(deviceCodeAuth, new EncryptedTokenStore())
