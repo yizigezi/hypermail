@@ -24,7 +24,7 @@ Install dependencies with `npm install`, then run `npm run build:prod`.
 
 ## Outlook setup
 
-Register a public-client application in Microsoft Entra ID and configure the application Client ID in `src/config/mail.js`. Use OAuth 2.0 device authorization flow and delegated Microsoft Graph permissions. Do not embed a client secret in the Miniapp.
+Register a public-client application in Microsoft Entra ID, enable public client flows, and configure the application Client ID in `src/config/mail.js`. Use OAuth 2.0 device authorization flow with delegated `Mail.Read` and `Mail.Send` permissions (plus `openid`, `profile` and `offline_access`). Do not embed a client secret in the Miniapp.
 
 ## Falcon HTTP transport
 
@@ -38,7 +38,7 @@ The adapter is transport-only. OAuth and Graph callers continue to inject it as 
 
 The home page uses a horizontal card shelf inspired by HyperFile. Microsoft sign-in is a separate `auth` page: it unlocks or creates the encrypted credential vault, starts OAuth 2.0 Device Authorization, shows the user code and verification URL, and polls with the Falcon page timer so polling pauses while the page is hidden. `TokenManager` restores saved credentials and refreshes access tokens through the injected request adapter. The token store delegates to the native `hyperCredential` QuickJS module. The native plugin stores only the refresh token and granted scopes in an encrypted file under `/userdisk`; access tokens remain in memory. The password is held only while the app is active and is cleared when the app is destroyed. Build the plugin with `bash native/build-credential-plugin-armv7.sh`; the resulting `libs/libjsapi_hypercredential.so` must be packaged with the Miniapp and registered by the target firmware. Do not treat the vault as verified until it has been tested on the X5.
 
-Run local OAuth checks with `npm run test:oauth`. The test suite uses an injected fake credential provider; it does not exercise the native module or prove encryption compatibility on the device. Before relying on sign-in, manually verify on X5: availability and behavior of the `fs` module; device-code display and authorization polling; token restoration after relaunch; refresh-token rotation and revoked-token handling; HTTPS/TLS validation; and logout clearing the stored token file. These checks are not claimed as completed.
+Run local OAuth checks with `npm run test:oauth`. The test suite uses an injected fake credential provider; it does not exercise the native module or prove encryption compatibility on the device. Before relying on sign-in, manually verify on X5: availability and behavior of the `hyperCredential` native module; device-code display and authorization polling; vault unlock after relaunch; refresh-token rotation and revoked-token handling; HTTPS/TLS validation; and logout clearing the encrypted vault. These checks are not claimed as completed.
 
 ## License
 
