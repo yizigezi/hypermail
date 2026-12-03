@@ -1,0 +1,61 @@
+name: Build HyperMail
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hypermail-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app-build:
+    name: Falcon app package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "16"
+
+      - name: Install aiot-cli
+        run: npm install --global aiot-vue-cli@1.0.32
+
+      - name: Install project dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-package-lock --no-audit --no-fund
+          fi
+
+      - name: Test Falcon requests
+        run: npm run test:falcon-request
+
+      - name: Test OAuth
+        run: npm run test:oauth
+
+      - name: Check project
+        run: npm run check
+
+      - name: Build production AMR
+        run: npm run build:prod
+
+      - name: Upload AMR package
+        uses: actions/upload-artifact@v4
+        with:
+          name: hypermail-amr
+          path: "*.amr"
+          if-no-files-found: error
+          retention-days: 14

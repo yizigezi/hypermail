@@ -1,0 +1,11 @@
+Material Symbols Rounded icon assets
+
+These 48x48 transparent PNGs are rasterized from Google's Material Symbols Rounded font:
+- settings.png: settings, U+E8B8
+- arrow_back.png: arrow_back, U+E5C4
+
+Source font: Google Fonts API, Material Symbols Rounded v388.
+Codepoint map: https://github.com/google/material-design-icons/blob/master/variablefont/MaterialSymbolsRounded%5BFILL%2CGRAD%2Copsz%2Cwght%5D.codepoints
+License: Apache-2.0; see LICENSE-MATERIAL-SYMBOLS.txt.
+
+The source variable font is not included in the app package. The PNGs are static raster assets for Falcon.

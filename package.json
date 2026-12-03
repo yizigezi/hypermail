@@ -23,7 +23,9 @@
     "build:web": "aiot-cli build-web",
     "build:simulator": "aiot-cli simulator ./",
     "check": "aiot-cli check",
-    "check:beta": "aiot-cli check -b"
+    "check:beta": "aiot-cli check -b",
+    "test:falcon-request": "node tests/falcon-request.test.cjs",
+    "test:oauth": "node tests/oauth.test.cjs"
   },
   "keywords": [
     "mail",

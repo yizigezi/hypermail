@@ -1,4 +1,4 @@
-/** Microsoft Graph client skeleton. Token persistence and refresh are intentionally not implemented yet. */
+/** Microsoft Graph request boundary; token lifecycle is supplied by the injected provider. */
 export class GraphClient {
   constructor(request, baseUrl, tokenProvider) {
     this.request = request

@@ -1,28 +1,77 @@
 <template>
-  <div class="page">
-    <header class="topbar"><button @click="back">返回</button><div class="title">设置</div></header>
-    <main class="content">
-      <div class="row"><div class="label">账户</div><div class="value">尚未连接</div></div>
-      <div class="row"><div class="label">Microsoft Client ID</div><div class="value">在 src/config/mail.js 配置</div></div>
-      <div class="note">请使用 Microsoft Entra 公共客户端应用。不要在设备端保存 Client Secret。</div>
-    </main>
+  <div class="mail-app-page">
+    <div class="mail-topbar">
+      <div class="mail-icon-button" @click="back">
+        <image class="mail-symbol" src="/assets/icons/arrow_back.png" />
+      </div>
+      <text class="mail-settings-title">设置</text>
+      <div class="mail-topbar-spacer"></div>
+      <text class="mail-header-caption">HyperMail</text>
+    </div>
+
+    <div class="mail-settings-content">
+      <div class="mail-settings-card">
+        <text class="mail-eyebrow">账户与配置</text>
+        <div class="mail-setting-row">
+          <text class="mail-setting-label">账户</text>
+          <text class="mail-setting-value">{{ accountStatus }}</text>
+        </div>
+        <div class="mail-setting-row">
+          <text class="mail-setting-label">Microsoft Client ID</text>
+          <text class="mail-setting-value">在 src/config/mail.js 配置</text>
+        </div>
+        <div v-if="isSignedIn" class="mail-setting-row mail-setting-session">
+          <text class="mail-setting-label">会话</text>
+          <div class="mail-secondary-action mail-settings-signout" @click="signOut">
+            <text class="mail-secondary-label">退出 Outlook</text>
+          </div>
+        </div>
+      </div>
+
+      <div class="mail-security-card">
+        <text class="mail-eyebrow">安全提示</text>
+        <text class="mail-security-title">Microsoft Entra 公共客户端</text>
+        <text class="mail-security-description">不要在设备端保存 Client Secret。当前令牌文件未加密，仅供本地测试。</text>
+      </div>
+    </div>
   </div>
 </template>
 <script>
+import { tokenManager } from '../../services/oauth/microsoft-auth.js'
+
 export default {
+  data() {
+    return {
+      accountStatus: '正在读取…',
+      isSignedIn: false
+    }
+  },
+  created() {
+    this.restoreAccount()
+  },
   methods: {
+    async restoreAccount() {
+      try {
+        const status = await tokenManager.restore()
+        this.isSignedIn = status.isSignedIn
+        this.accountStatus = status.isSignedIn ? 'Outlook 已连接' : '尚未连接'
+      } catch (error) {
+        this.accountStatus = '状态不可用'
+      }
+    },
+    async signOut() {
+      try {
+        await tokenManager.signOut()
+        this.isSignedIn = false
+        this.accountStatus = '尚未连接'
+      } catch (error) {
+        this.accountStatus = '无法清除登录信息'
+      }
+    },
     back() { try { $falcon.router.back() } catch (err) { console.log('[HyperMail] back:', err) } }
   }
 }
 </script>
-<style scoped>
-.page { width: 100%; height: 100%; background: #f5f6fa; color: #202124; font-family: sans-serif; }
-.topbar { height: 48px; display: flex; align-items: center; padding: 0 16px; background: #fff; border-bottom: 1px solid #e4e6eb; }
-.topbar button { border: 0; background: transparent; }
-.title { margin-left: 20px; font-size: 18px; font-weight: 600; }
-.content { padding: 14px 18px; }
-.row { display: flex; align-items: center; height: 44px; border-bottom: 1px solid #e3e5e9; font-size: 13px; }
-.label { width: 42%; color: #626772; }
-.value { flex: 1; }
-.note { margin-top: 18px; font-size: 12px; color: #777d88; }
+<style lang="less">
+@import '../../styles/mail.less';
 </style>
