@@ -6,7 +6,7 @@ HyperMail is built on the same app structure as [HyperFile](https://github.com/y
 
 ## Current status
 
-The Falcon HTTP transport and Microsoft device sign-in/token lifecycle are implemented; X5 runtime verification and Outlook Graph mailbox features remain outstanding.
+The Falcon HTTP transport, Microsoft device-code sign-in and encrypted credential-store adapter are implemented. X5 runtime verification and Outlook Graph mailbox UI/features remain outstanding.
 
 ## UI resources
 
@@ -36,11 +36,9 @@ The adapter is transport-only. OAuth and Graph callers continue to inject it as 
 
 ## Microsoft account state
 
-The index page starts OAuth 2.0 Device Authorization, shows the user code and verification URL, and polls with the Falcon page timer so polling pauses while the page is hidden. `TokenManager` restores saved credentials and refreshes access tokens through the injected request adapter. The token store uses the same dynamic `fs` module and `/userdisk/HyperMail_Data` directory pattern used by HyperFile.
+The home page uses a horizontal card shelf inspired by HyperFile. Microsoft sign-in is a separate `auth` page: it unlocks or creates the encrypted credential vault, starts OAuth 2.0 Device Authorization, shows the user code and verification URL, and polls with the Falcon page timer so polling pauses while the page is hidden. `TokenManager` restores saved credentials and refreshes access tokens through the injected request adapter. The token store delegates to the native `hyperCredential` QuickJS module. The native plugin stores only the refresh token and granted scopes in an encrypted file under `/userdisk`; access tokens remain in memory. The password is held only while the app is active and is cleared when the app is destroyed. Build the plugin with `bash native/build-credential-plugin-armv7.sh`; the resulting `libs/libjsapi_hypercredential.so` must be packaged with the Miniapp and registered by the target firmware. Do not treat the vault as verified until it has been tested on the X5.
 
-**Storage limitation:** this filesystem store writes the refresh token as plain JSON; access tokens remain in memory only. Persistence is not encrypted and does not provide secure-at-rest protection. The mirrored SDK's `system_kv` implementation was not used because its `getItem` prints stored values to stdout. Never enable verbose logging around OAuth requests or inspect token-store contents on a shared device. A secure native credential store is still needed before treating this as production-safe.
-
-Run local OAuth checks with `npm run test:oauth`. Before relying on sign-in, manually verify on X5: availability and behavior of the `fs` module; device-code display and authorization polling; token restoration after relaunch; refresh-token rotation and revoked-token handling; HTTPS/TLS validation; and logout clearing the stored token file. These checks are not claimed as completed.
+Run local OAuth checks with `npm run test:oauth`. The test suite uses an injected fake credential provider; it does not exercise the native module or prove encryption compatibility on the device. Before relying on sign-in, manually verify on X5: availability and behavior of the `fs` module; device-code display and authorization polling; token restoration after relaunch; refresh-token rotation and revoked-token handling; HTTPS/TLS validation; and logout clearing the stored token file. These checks are not claimed as completed.
 
 ## License
 
