@@ -1,81 +1,79 @@
-const TOKEN_DIR = '/userdisk/HyperMail_Data'
-const TOKEN_FILE = TOKEN_DIR + '/oauth-tokens.json'
-
-function storageError(code, message) {
+function tokenStoreError(code, message) {
   const error = new Error(message)
   error.code = code
   return error
 }
 
-/** Persistent token file using the same Promise-style `fs` module as HyperFile. */
-export class FileTokenStore {
-  constructor(fileSystem, filePath) {
-    this.fileSystem = fileSystem || null
-    this.filePath = filePath || TOKEN_FILE
+/** Encrypts OAuth refresh credentials with the native password-protected vault. */
+export class EncryptedTokenStore {
+  constructor(provider) {
+    this.provider = provider || null
+    this.providerPromise = null
+    this.password = ''
+  }
+
+  async exists() {
+    return (await this._getProvider()).exists()
+  }
+
+  async unlock(password) {
+    this.password = ''
+    if (typeof password !== 'string' || password.length < 8 || password.length > 32) {
+      throw tokenStoreError('TOKEN_STORE_INVALID_PASSWORD', 'Vault password must be 8 to 32 characters')
+    }
+
+    const stored = await (await this._getProvider()).load(password)
+    if (stored !== null && (!stored || typeof stored !== 'object' || stored.version !== 1)) {
+      throw tokenStoreError('TOKEN_STORE_CORRUPT', 'Stored OAuth token data is unreadable')
+    }
+    this.password = password
+    return stored
   }
 
   async load() {
-    const fs = await this._getFileSystem()
-    let exists
-    try {
-      exists = await fs.exists(this.filePath)
-    } catch (error) {
-      throw storageError('TOKEN_STORE_READ_FAILED', 'Unable to inspect stored OAuth token data')
+    if (!this.password) {
+      throw tokenStoreError('TOKEN_STORE_LOCKED', 'OAuth credential vault is locked')
     }
-    if (!exists) return null
-    let raw
-    try {
-      raw = await fs.readFile(this.filePath)
-    } catch (error) {
-      throw storageError('TOKEN_STORE_READ_FAILED', 'Unable to read stored OAuth token data')
+    const stored = await (await this._getProvider()).load(this.password)
+    if (stored !== null && (!stored || typeof stored !== 'object' || stored.version !== 1)) {
+      throw tokenStoreError('TOKEN_STORE_CORRUPT', 'Stored OAuth token data is unreadable')
     }
-    try {
-      return JSON.parse(String(raw))
-    } catch (error) {
-      throw storageError('TOKEN_STORE_CORRUPT', 'Stored OAuth token data is unreadable')
-    }
+    return stored
   }
 
   async save(tokens) {
-    const fs = await this._getFileSystem()
-    const directory = this.filePath.slice(0, this.filePath.lastIndexOf('/'))
-    try {
-      await fs.mkdir(directory)
-      await fs.writeFile(this.filePath, JSON.stringify(tokens))
-    } catch (error) {
-      throw storageError('TOKEN_STORE_WRITE_FAILED', 'Unable to save OAuth token data')
+    if (!this.password) {
+      throw tokenStoreError('TOKEN_STORE_LOCKED', 'OAuth credential vault is locked')
     }
+    await (await this._getProvider()).store(this.password, {
+      version: 1,
+      refreshToken: tokens.refreshToken,
+      scope: tokens.scope || ''
+    })
   }
 
   async clear() {
-    const fs = await this._getFileSystem()
-    try {
-      if (await fs.exists(this.filePath)) await fs.unlink(this.filePath)
-    } catch (error) {
-      throw storageError('TOKEN_STORE_CLEAR_FAILED', 'Unable to clear stored OAuth token data')
-    }
+    await (await this._getProvider()).remove()
   }
 
-  async _getFileSystem() {
-    let fs = this.fileSystem
-    if (!fs) {
-      try {
-        const module = await import('fs')
-        fs = module && (module.default || module)
-      } catch (error) {
-        const unavailable = new Error('Falcon persistent file storage is unavailable')
-        unavailable.code = 'TOKEN_STORE_UNAVAILABLE'
-        throw unavailable
-      }
+  lock() {
+    this.password = ''
+  }
+
+  async _getProvider() {
+    if (this.provider) return this.provider
+    if (!this.providerPromise) {
+      this.providerPromise = import('./credential-provider.js').then(module =>
+        module.credentialProvider || module.default)
     }
-    if (!fs || typeof fs.exists !== 'function' || typeof fs.mkdir !== 'function'
-      || typeof fs.readFile !== 'function' || typeof fs.writeFile !== 'function'
-      || typeof fs.unlink !== 'function') {
-      const unavailable = new Error('Falcon fs module does not expose the required storage methods')
-      unavailable.code = 'TOKEN_STORE_UNAVAILABLE'
-      throw unavailable
+    try {
+      this.provider = await this.providerPromise
+    } catch (error) {
+      throw tokenStoreError('TOKEN_STORE_UNAVAILABLE', 'Encrypted credential storage is unavailable')
     }
-    this.fileSystem = fs
-    return fs
+    if (!this.provider) {
+      throw tokenStoreError('TOKEN_STORE_UNAVAILABLE', 'Encrypted credential storage is unavailable')
+    }
+    return this.provider
   }
 }

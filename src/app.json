@@ -1,6 +1,7 @@
 {
   "pages": {
     "index": "pages/index/index.vue",
+    "auth": "pages/auth/auth.vue",
     "settings": "pages/settings/settings.vue"
   }
 }

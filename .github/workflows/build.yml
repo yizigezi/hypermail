@@ -29,6 +29,12 @@ jobs:
         with:
           node-version: "16"
 
+      - name: Install Zig toolchain helper
+        run: python3 -m pip install --user ziglang
+
+      - name: Build ARMv7 credential plugin
+        run: bash native/build-credential-plugin-armv7.sh
+
       - name: Install aiot-cli
         run: npm install --global aiot-vue-cli@1.0.32
 

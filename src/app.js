@@ -1,4 +1,5 @@
 import { BasePage } from './base-page.js'
+import { tokenManager } from './services/oauth/microsoft-auth.js'
 
 class App extends $falcon.App {
   onLaunch(options) {
@@ -8,7 +9,10 @@ class App extends $falcon.App {
 
   onShow() { super.onShow() }
   onHide() { super.onHide() }
-  onDestroy() { super.onDestroy() }
+  onDestroy() {
+    tokenManager.lock()
+    super.onDestroy()
+  }
 }
 
 export default App

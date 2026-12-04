@@ -25,8 +25,10 @@ export class TokenManager {
     this.refreshPromise = null
   }
 
-  async restore() {
-    const stored = await this.tokenStore.load()
+  async restore(password) {
+    const stored = typeof password === 'string'
+      ? await this.tokenStore.unlock(password)
+      : await this.tokenStore.load()
     if (!stored) {
       this.tokens = null
       return this.getStatus()
@@ -110,6 +112,16 @@ export class TokenManager {
       this.refreshPromise = null
     }
     return this.getStatus()
+  }
+
+  async hasVault() {
+    return this.tokenStore.exists()
+  }
+
+  lock() {
+    this.tokens = null
+    this.refreshPromise = null
+    if (typeof this.tokenStore.lock === 'function') this.tokenStore.lock()
   }
 
   getStatus() {
