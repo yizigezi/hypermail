@@ -12,7 +12,8 @@ function authError(code, message) {
 }
 
 function validStoredTokens(tokens) {
-  return tokens && typeof tokens.refreshToken === 'string' && tokens.refreshToken.length > 0
+  return tokens && typeof tokens.refreshToken === 'string'
+    && (tokens.version === undefined || tokens.version === 1)
 }
 
 /** Owns OAuth token lifecycle; persistence is injected through a token-store boundary. */

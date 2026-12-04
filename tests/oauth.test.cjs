@@ -6,6 +6,7 @@ const vm = require('node:vm')
 function loadClass(relativePath, className) {
   const file = path.join(__dirname, '..', relativePath)
   const source = fs.readFileSync(file, 'utf8')
+    .replace(/^export const credentialProvider = new CredentialProvider\(\)\s*$/m, '')
     .replace('export class ' + className, 'class ' + className)
   const sandbox = { module: { exports: {} } }
   vm.runInNewContext(source + '\nmodule.exports = { ' + className + ' }', sandbox, { filename: file })
@@ -14,12 +15,17 @@ function loadClass(relativePath, className) {
 
 const DeviceCodeAuth = loadClass('src/services/oauth/device-code.js', 'DeviceCodeAuth')
 const TokenManager = loadClass('src/services/oauth/token-manager.js', 'TokenManager')
-const FileTokenStore = loadClass('src/services/oauth/token-store.js', 'FileTokenStore')
+const EncryptedTokenStore = loadClass('src/services/oauth/token-store.js', 'EncryptedTokenStore')
+const CredentialProvider = loadClass('src/services/oauth/credential-provider.js', 'CredentialProvider')
 
 const config = {
   clientId: 'test-client-id',
   oauthBaseUrl: 'https://login.example.test/oauth2/v2.0',
   scopes: ['openid', 'offline_access', 'mail.read']
+}
+
+function normalize(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value))
 }
 
 async function testDeviceAuthorizationAndRefreshRequests() {
@@ -118,31 +124,111 @@ async function testRevokedRefreshTokenSignsOut() {
   assert.equal(manager.getStatus().isSignedIn, false)
 }
 
-async function testFileTokenStore() {
-  const files = {}
-  const fsModule = {
-    async exists(file) { return Object.prototype.hasOwnProperty.call(files, file) },
-    async mkdir() {},
-    async readFile(file) { return files[file] },
-    async writeFile(file, value) { files[file] = value },
-    async unlink(file) { delete files[file] }
+function createVaultProvider() {
+  let saved = null
+  let password = null
+  return {
+    async exists() { return saved !== null },
+    async load(candidate) {
+      if (!saved) return null
+      if (candidate !== password) {
+        const error = new Error('Vault password incorrect')
+        error.code = 'CREDENTIAL_OPERATION_FAILED'
+        throw error
+      }
+      return JSON.parse(JSON.stringify(saved))
+    },
+    async store(candidate, value) {
+      password = candidate
+      saved = JSON.parse(JSON.stringify(value))
+    },
+    async remove() {
+      saved = null
+      password = null
+    }
   }
-  const store = new FileTokenStore(fsModule, '/data/oauth-tokens.json')
-  assert.equal(await store.load(), null)
+}
+
+async function testEncryptedTokenStoreLifecycle() {
+  const provider = createVaultProvider()
+  const store = new EncryptedTokenStore(provider)
+  assert.equal(await store.exists(), false)
+  assert.deepEqual(normalize(await store.unlock('12345678')), {
+    version: 1,
+    refreshToken: '',
+    scope: ''
+  })
+  assert.equal(await store.exists(), true)
+
   const tokens = { refreshToken: 'refresh-test', scope: 'mail.read' }
   await store.save(tokens)
-  assert.deepEqual(JSON.parse(JSON.stringify(await store.load())), tokens)
-  await store.clear()
-  assert.equal(await store.load(), null)
+  assert.deepEqual(normalize(await store.load()), {
+    version: 1,
+    refreshToken: 'refresh-test',
+    scope: 'mail.read'
+  })
 
-  const failingStore = new FileTokenStore({
-    async exists() { return true },
-    async mkdir() {},
-    async readFile() { throw new Error('permission denied') },
-    async writeFile() {},
-    async unlink() {}
-  }, '/data/oauth-tokens.json')
-  await assert.rejects(failingStore.load(), error => error.code === 'TOKEN_STORE_READ_FAILED')
+  await store.clear()
+  assert.equal(await store.exists(), true)
+  assert.deepEqual(normalize(await store.load()), {
+    version: 1,
+    refreshToken: '',
+    scope: ''
+  })
+  store.lock()
+  await assert.rejects(store.load(), error => error.code === 'TOKEN_STORE_LOCKED')
+  await assert.rejects(store.unlock('wrong-pin'), error => error.code === 'CREDENTIAL_OPERATION_FAILED')
+  await assert.rejects(store.load(), error => error.code === 'TOKEN_STORE_LOCKED')
+}
+
+async function testCredentialProviderBridge() {
+  let nextId = 1
+  const jobs = new Map()
+  const api = {
+    submit(operation, password, data) {
+      const id = nextId++
+      let result
+      if (operation === 'exists') result = { ok: true, data: '1' }
+      else if (operation === 'load') result = { ok: true, data: '{"version":1,"refreshToken":"secret"}' }
+      else if (operation === 'store') result = { ok: true }
+      else if (operation === 'delete') result = { ok: false, error: 'operation failed' }
+      jobs.set(id, result)
+      return id
+    },
+    poll(id) {
+      const result = jobs.get(id)
+      jobs.delete(id)
+      return result
+    }
+  }
+  const provider = new CredentialProvider(api)
+  assert.equal(await provider.exists(), true)
+  assert.deepEqual(normalize(await provider.load('12345678')), {
+    version: 1,
+    refreshToken: 'secret'
+  })
+  await provider.store('12345678', { refreshToken: 'secret' })
+  await assert.rejects(provider.remove(), error => error.code === 'CREDENTIAL_OPERATION_FAILED')
+
+  const unavailable = new CredentialProvider({})
+  await assert.rejects(unavailable.exists(), error => error.code === 'CREDENTIAL_UNAVAILABLE')
+}
+
+async function testTokenManagerPreservesEmptyVault() {
+  const store = new EncryptedTokenStore(createVaultProvider())
+  const manager = new TokenManager({}, store, () => 1000)
+  assert.equal((await manager.restore('12345678')).isSignedIn, false)
+  assert.equal((await manager.restore()).isSignedIn, false)
+  assert.equal(await manager.hasVault(), true)
+  await manager.signOut()
+  assert.equal(await manager.hasVault(), true)
+  assert.equal((await manager.restore()).isSignedIn, false)
+}
+
+async function testStorageModuleUnavailableFailsClosed() {
+  const provider = new CredentialProvider({})
+  await assert.rejects(provider.exists(), error =>
+    error.code === 'CREDENTIAL_UNAVAILABLE' && !error.message.includes('plaintext'))
 }
 
 async function main() {
@@ -150,7 +236,10 @@ async function main() {
   await testDeviceCodeErrors()
   await testTokenPersistenceAndRefresh()
   await testRevokedRefreshTokenSignsOut()
-  await testFileTokenStore()
+  await testEncryptedTokenStoreLifecycle()
+  await testCredentialProviderBridge()
+  await testTokenManagerPreservesEmptyVault()
+  await testStorageModuleUnavailableFailsClosed()
   console.log('OAuth service tests passed')
 }
 

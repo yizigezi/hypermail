@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Adapted from yizigezi/hyperfile, revision e0f77eb438855e90ae8f9e3689f681beef1bbe75.
 /**
  * File access adapter for the dictionary-pen runtime.
  *

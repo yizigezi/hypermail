@@ -22,7 +22,14 @@ export class EncryptedTokenStore {
       throw tokenStoreError('TOKEN_STORE_INVALID_PASSWORD', 'Vault password must be 8 to 32 characters')
     }
 
-    const stored = await (await this._getProvider()).load(password)
+    const provider = await this._getProvider()
+    let stored = null
+    if (await provider.exists()) {
+      stored = await provider.load(password)
+    } else {
+      await provider.store(password, { version: 1, refreshToken: '', scope: '' })
+      stored = { version: 1, refreshToken: '', scope: '' }
+    }
     if (stored !== null && (!stored || typeof stored !== 'object' || stored.version !== 1)) {
       throw tokenStoreError('TOKEN_STORE_CORRUPT', 'Stored OAuth token data is unreadable')
     }
@@ -53,7 +60,14 @@ export class EncryptedTokenStore {
   }
 
   async clear() {
-    await (await this._getProvider()).remove()
+    if (!this.password) {
+      throw tokenStoreError('TOKEN_STORE_LOCKED', 'OAuth credential vault is locked')
+    }
+    await (await this._getProvider()).store(this.password, {
+      version: 1,
+      refreshToken: '',
+      scope: ''
+    })
   }
 
   lock() {

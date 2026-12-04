@@ -29,6 +29,19 @@ jobs:
         with:
           node-version: "16"
 
+      - name: Install ARMv7 credential plugin toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf make perl python3 python3-pip curl file unzip
+          python3 -m pip install --break-system-packages ziglang==0.17.1
+
+      - name: Build encrypted credential JSAPI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash native/build-credential-plugin-armv7.sh
+          test -s libs/libjsapi_hypercredential.so
+
       - name: Install aiot-cli
         run: npm install --global aiot-vue-cli@1.0.32
 
@@ -46,11 +59,19 @@ jobs:
       - name: Test OAuth
         run: npm run test:oauth
 
+      - name: Test vault gate and runtime plugins
+        run: |
+          npm run test:vault-gate
+          npm run test:runtime-packaging
+
       - name: Check project
         run: npm run check
 
       - name: Build production AMR
         run: npm run build:prod
+
+      - name: Verify native JSAPIs are packaged
+        run: node tests/runtime-packaging.test.cjs *.amr
 
       - name: Upload AMR package
         uses: actions/upload-artifact@v4
