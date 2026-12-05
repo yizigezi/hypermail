@@ -16,6 +16,8 @@ function safeValue(value, key, depth) {
       message: value.message,
       code: value.code,
       statusCode: value.statusCode,
+      causeMessage: value.causeMessage,
+      causeCode: value.causeCode,
       data: safeValue(value.data, 'data', (depth || 0) + 1),
       rawData: safeValue(value.rawData, 'rawData', (depth || 0) + 1)
     }
