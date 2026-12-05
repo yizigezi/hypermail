@@ -158,7 +158,7 @@ export default {
         if (this._destroyed) return
         this.vaultStep = 'error'
         this.vaultStatus = '加密凭证模块不可用；请确认构建已包含 libjsapi_hypercredential.so。'
-        logger.warn('OAuth credential vault is unavailable')
+        logger.warn('OAuth credential vault is unavailable', error)
       } finally {
         this.vaultBusy = false
       }
@@ -215,7 +215,7 @@ export default {
         this.vaultStatus = this.vaultExists
           ? '密钥错误或凭证数据损坏，请重试。'
           : '无法启用加密凭证库，请检查设备环境。'
-        logger.warn('OAuth credential vault unlock failed')
+        logger.warn('OAuth credential vault unlock failed', error)
       } finally {
         this.vaultBusy = false
       }
@@ -227,7 +227,7 @@ export default {
         this.status = state.isSignedIn ? 'Outlook 账户已连接' : '尚未登录'
       } catch (error) {
         this.status = '无法读取登录状态，请检查设备存储'
-        logger.warn('OAuth login state restore failed')
+        logger.warn('OAuth login state restore failed', error)
       }
     },
     async connectOutlook() {
@@ -263,7 +263,7 @@ export default {
         this.status = code.indexOf('TOKEN_STORE_') === 0
           ? '设备令牌存储不可用，无法开始登录'
           : '无法开始授权，请检查 Client ID 和网络'
-        logger.warn('OAuth device authorization could not start')
+        logger.warn('OAuth device authorization could not start', error)
       } finally {
         this.authBusy = false
       }
@@ -354,7 +354,7 @@ export default {
         this.status = '已退出 Outlook 账户'
       } catch (error) {
         this.status = '无法清除已保存的登录信息'
-        logger.warn('OAuth sign-out could not clear stored credentials')
+        logger.warn('OAuth sign-out could not clear stored credentials', error)
       } finally {
         this.authBusy = false
       }
