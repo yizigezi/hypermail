@@ -1,9 +1,12 @@
-import { BasePage } from './base-page.js'\nimport { logger } from './utils/logger.js'
+import { BasePage } from './base-page.js'
+import { logger } from './utils/logger.js'
+import { logger } from './utils/logger.js'
 import { tokenManager } from './services/oauth/microsoft-auth.js'
 
 class App extends $falcon.App {
   onLaunch(options) {
     super.onLaunch(options)
+    logger.log('Application launched')
     $falcon.useDefaultBasePageClass(BasePage)
   }
 
