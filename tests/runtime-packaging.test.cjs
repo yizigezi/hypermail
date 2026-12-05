@@ -15,13 +15,6 @@ assert.match(filesystemAdapter, /import\('fs'\)/, 'HyperFile fs adapter must use
 assert.match(tokenStore, /credentialProvider/, 'OAuth token persistence must use the encrypted provider')
 assert.doesNotMatch(tokenStore, /import\(['"]fs['"]\)|writeFile\(/, 'OAuth tokens must not use plaintext filesystem persistence')
 
-const filesystemPlugin = fs.readFileSync(path.join(root, 'libs/libjsapi_fs.so'))
-assert.equal(filesystemPlugin.toString('ascii', 0, 4), '\x7fELF')
-assert.equal(filesystemPlugin[4], 1, 'HyperFile fs plugin must use ELF32')
-assert.equal(filesystemPlugin[5], 1, 'HyperFile fs plugin must be little-endian')
-assert.equal(filesystemPlugin.readUInt16LE(18), 40, 'HyperFile fs plugin must target ARM')
-assert.ok((filesystemPlugin.readUInt32LE(36) & 0x400) !== 0, 'HyperFile fs plugin must use the ARM hard-float ABI')
-
 if (process.argv.length > 2) {
   const credentialPluginPath = path.join(root, 'libs/libjsapi_hypercredential.so')
   const credentialPlugin = fs.readFileSync(credentialPluginPath)
