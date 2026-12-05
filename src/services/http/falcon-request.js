@@ -1,6 +1,18 @@
 const DEFAULT_TIMEOUT_MS = 10000
 const SUPPORTED_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 
+function diagnosticLog(level, message, details) {
+  try {
+    if (typeof globalThis !== 'undefined' && typeof globalThis.__hypermailLog === 'function') {
+      globalThis.__hypermailLog(level, '[HTTP]', message, details || '')
+    }
+  } catch (error) {}
+}
+
+function safeUrl(url) {
+  return String(url || '').split('?')[0].split('#')[0]
+}
+
 function hasHeader(headers, name) {
   const expected = name.toLowerCase()
   return Object.keys(headers).some(key => key.toLowerCase() === expected)
