@@ -2,13 +2,12 @@
 
 ## HyperFile filesystem adapter and JSAPI binary
 
-`src/utils/FileSystem/FileSystem.js` and `libs/libjsapi_fs.so` are from
+`src/utils/FileSystem/FileSystem.js` is adapted from
 [yizigezi/hyperfile](https://github.com/yizigezi/hyperfile), revision
-`e0f77eb438855e90ae8f9e3689f681beef1bbe75`, and are licensed under GPL-3.0.
-The binary is the published ARM32 EABI5 hard-float build (Git blob
-`87853675d308ded385d78cbaff1fa2b3b028e504`). The JavaScript adapter prefers
-the native `fs` module and falls back to HyperFile's `global.execShell`
-implementation. Neither path is used to store OAuth tokens.
+`e0f77eb438855e90ae8f9e3689f681beef1bbe75`, and is licensed under GPL-3.0.
+The adapter prefers the runtime's native `fs` module and falls back to
+HyperFile's `global.execShell` implementation. It is used only for diagnostic
+logs; OAuth tokens remain in the native encrypted credential vault.
 
 ## Encrypted credential store and QuickJS bridge
 
