@@ -1,3 +1,11 @@
+function diagnosticLog(...args) {
+  try {
+    if (typeof globalThis !== 'undefined' && typeof globalThis.__hypermailLog === 'function') {
+      globalThis.__hypermailLog('warn', '[OAuth]', ...args)
+    }
+  } catch (error) {}
+}
+
 function payloadOf(response) {
   if (response && Object.prototype.hasOwnProperty.call(response, 'data')) return response.data
   return response
@@ -77,6 +85,14 @@ export class DeviceCodeAuth {
       }
       return payload
     } catch (error) {
+      const body = error && error.data && typeof error.data === 'object' ? error.data : {}
+      diagnosticLog(
+        'request failed',
+        path,
+        'code=' + (body.error || (error && error.code) || 'OAUTH_REQUEST_FAILED'),
+        'status=' + ((error && error.statusCode) || ''),
+        body.error_description || ''
+      )
       throw oauthError(error)
     }
   }
