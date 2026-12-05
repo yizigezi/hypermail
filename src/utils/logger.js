@@ -8,7 +8,7 @@ let writeQueue = Promise.resolve()
 
 function safeValue(value) {
   if (value instanceof Error) {
-    return { name: value.name, message: value.message, code: value.code || '', statusCode: value.statusCode || 0 }
+    return { name: value.name, message: safeValue(value.message || ''), code: value.code || '', statusCode: value.statusCode || 0 }
   }
   if (typeof value === 'string') {
     return value
