@@ -123,6 +123,7 @@ export class FalconRequest {
 
   async request(options) {
     const request = normalizeOptions(options)
+    diagnosticLog('info', 'request started', request.method + ' ' + safeUrl(request.url))
     let httpModule = this.httpModule
     if (!httpModule) {
       try {
@@ -141,10 +142,17 @@ export class FalconRequest {
         timer = setTimeout(() => reject(makeError('Falcon HTTP request timed out', 'ETIMEDOUT')), request.timeout)
         Promise.resolve(httpModule.request(request)).then(resolve, reject)
       })
-      return normalizeResponse(response)
+      const normalized = normalizeResponse(response)
+      diagnosticLog('info', 'response received', request.method + ' ' + safeUrl(request.url) + ' status=' + normalized.statusCode)
+      return normalized
     } catch (err) {
-      if (err && (err.code === 'ETIMEDOUT' || err.code === 'EHTTP' || err.code === 'EPROTO')) throw err
-      throw normalizeNetworkError(err)
+      if (err && (err.code === 'ETIMEDOUT' || err.code === 'EHTTP' || err.code === 'EPROTO')) {
+        diagnosticLog('warn', 'request failed', request.method + ' ' + safeUrl(request.url) + ' code=' + err.code + (err.statusCode ? ' status=' + err.statusCode : ''))
+        throw err
+      }
+      const normalizedError = normalizeNetworkError(err)
+      diagnosticLog('error', 'network request failed', request.method + ' ' + safeUrl(request.url) + ' code=' + normalizedError.code)
+      throw normalizedError
     } finally {
       if (timer !== undefined) clearTimeout(timer)
     }
