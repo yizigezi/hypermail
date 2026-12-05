@@ -12,8 +12,8 @@ function safeValue(value) {
   }
   if (typeof value === 'string') {
     return value
-      .replace(/((?:access|refresh|id)_token|client_secret|device_code|user_code|password)\\s*[:=]\\s*["']?[^\\s,"'}]+/ig, '$1=[REDACTED]')
-      .replace(/\\b[A-Z0-9]{4,}-[A-Z0-9-]{4,}\\b/g, '[REDACTED_CODE]')
+      .replace(/((?:access|refresh|id)_token|client_secret|device_code|user_code|password)\s*[:=]\s*["']?[^\s,"'}]+/ig, '$1=[REDACTED]')
+      .replace(/\b[A-Z0-9]{4,}-[A-Z0-9-]{4,}\b/g, '[REDACTED_CODE]')
   }
   if (value && typeof value === 'object') {
     const result = {}
@@ -41,7 +41,7 @@ async function appendLog(line) {
     const content = await fs.readFile(LOG_PATH)
     previous = typeof content === 'string' ? content : String(content || '')
   } catch (error) {}
-  const combined = previous + line + '\\n'
+  const combined = previous + line + '\n'
   await fs.writeFile(LOG_PATH, combined.length > MAX_LOG_CHARS
     ? combined.slice(combined.length - MAX_LOG_CHARS)
     : combined)
@@ -56,7 +56,9 @@ function write(level, args) {
   })
 }
 
-try { globalThis.__hypermailLog = write } catch (error) {}\n\nexport const logger = {
+try { globalThis.__hypermailLog = write } catch (error) {}
+
+export const logger = {
   log(...args) { write('info', args) },
   warn(...args) { write('warn', args) },
   error(...args) { write('error', args) }
