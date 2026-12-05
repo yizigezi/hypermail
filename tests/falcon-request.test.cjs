@@ -5,10 +5,11 @@ const vm = require('node:vm')
 
 const sourcePath = path.join(__dirname, '..', 'src', 'services', 'http', 'falcon-request.js')
 const source = fs.readFileSync(sourcePath, 'utf8')
+  .replace("import { logger } from '../../utils/logger.js'", '')
   .replace('export class FalconRequest', 'class FalconRequest')
   .replace('export function request(options)', 'function request(options)')
   .replace('export default { request }', '')
-const sandbox = { module: { exports: {} }, setTimeout, clearTimeout }
+const sandbox = { module: { exports: {} }, setTimeout, clearTimeout, logger: { log() {}, warn() {}, error() {} } }
 vm.runInNewContext(source + '\nmodule.exports = { FalconRequest, request }', sandbox, { filename: sourcePath })
 const { FalconRequest } = sandbox.module.exports
 
