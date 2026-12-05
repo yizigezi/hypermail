@@ -1,3 +1,5 @@
+import { logger } from '../../utils/logger.js'
+
 const DEFAULT_TIMEOUT_MS = 10000
 const SUPPORTED_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 
@@ -75,7 +77,10 @@ function normalizeNetworkError(error) {
   if (/timed?\s*out|timeout/i.test(message)) {
     return makeError('Falcon HTTP request timed out', 'ETIMEDOUT')
   }
-  return makeError('Falcon HTTP network request failed', 'ENETWORK')
+  const normalized = makeError('Falcon HTTP network request failed', 'ENETWORK')
+  normalized.causeMessage = message || 'Unknown network error'
+  if (error && error.code) normalized.causeCode = error.code
+  return normalized
 }
 
 function normalizeOptions(options) {
