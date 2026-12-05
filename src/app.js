@@ -1,4 +1,4 @@
-import { BasePage } from './base-page.js'
+import { BasePage } from './base-page.js'\nimport { logger } from './utils/logger.js'
 import { tokenManager } from './services/oauth/microsoft-auth.js'
 
 class App extends $falcon.App {
