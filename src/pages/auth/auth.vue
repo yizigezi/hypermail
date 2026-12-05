@@ -216,7 +216,7 @@ export default {
         this.status = state.isSignedIn ? 'Outlook 账户已连接' : '尚未登录'
       } catch (error) {
         this.status = '无法读取登录状态，请检查设备存储'
-        logger.warn('OAuth login state restore failed')
+        logger.warn('OAuth login state restore failed', error)
       }
     },
     async connectOutlook() {
@@ -252,7 +252,7 @@ export default {
         this.status = code.indexOf('TOKEN_STORE_') === 0
           ? '设备令牌存储不可用，无法开始登录'
           : '无法开始授权，请检查 Client ID 和网络'
-        logger.warn('OAuth device authorization could not start')
+        logger.warn('OAuth device authorization could not start', error)
       } finally {
         this.authBusy = false
       }
