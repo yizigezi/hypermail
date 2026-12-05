@@ -56,7 +56,7 @@ function write(level, args) {
   })
 }
 
-try { globalThis.__hypermailLog = write } catch (error) {}
+try { globalThis.__hypermailLog = (level, ...args) => write(level, args) } catch (error) {}
 
 export const logger = {
   log(...args) { write('info', args) },
