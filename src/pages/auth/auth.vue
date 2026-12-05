@@ -72,19 +72,22 @@
     <div v-else class="vault-content">
       <div class="vault-info">
         <text class="vault-title">{{ vaultStep === 'confirm' ? '确认凭证密钥' : (vaultExists ? '解锁凭证库' : '设置凭证密钥') }}</text>
-        <text class="vault-description">{{ vaultStep === 'confirm' ? '再次输入刚才设置的 8–32 位数字密钥。' : (vaultExists ? '输入凭证库密钥以恢复 Outlook 登录。' : '首次使用请设置 8–32 位数字密钥。每次启动都需要输入。') }}</text>
+        <text class="vault-description">{{ vaultStep === 'error' ? '当前构建可能缺少设备端凭证模块。请重新检测；未启用明文存储。' : (vaultStep === 'confirm' ? '再次输入刚才设置的 8–32 位数字密钥。' : (vaultExists ? '输入凭证库密钥以恢复 Outlook 登录。' : '首次使用请设置 8–32 位数字密钥。每次启动都需要输入。')) }}</text>
         <text class="vault-description">忘记密钥后，已加密的登录凭证无法恢复。</text>
         <div class="vault-password">
           <text class="vault-dots">{{ vaultPassword ? '● '.repeat(vaultPassword.length) : '输入数字密钥' }}</text>
           <text class="vault-count">{{ vaultPassword.length }}/32</text>
         </div>
         <text class="vault-status">{{ vaultStatus }}</text>
-        <div class="mail-primary-action vault-submit" @click="submitVaultPassword">
+        <div v-if="vaultStep === 'error'" class="mail-primary-action vault-submit" @click="retryVaultDetection">
+          <text class="mail-primary-label">重新检测凭证模块</text>
+        </div>
+        <div v-else class="mail-primary-action vault-submit" @click="submitVaultPassword">
           <text class="mail-primary-label">{{ vaultStep === 'confirm' ? '确认并继续' : (vaultExists ? '解锁并继续' : '下一步') }}</text>
         </div>
       </div>
 
-      <div class="vault-keypad">
+      <div v-if="vaultStep !== 'error'" class="vault-keypad">
         <div class="vault-key-row">
           <div class="vault-key" @click="appendVaultDigit('1')"><text class="vault-key-label">1</text></div>
           <div class="vault-key" @click="appendVaultDigit('2')"><text class="vault-key-label">2</text></div>
@@ -127,7 +130,7 @@ export default {
       vaultPassword: '',
       firstVaultPassword: '',
       vaultStatus: '正在检查加密凭证库…',
-      vaultBusy: true
+      vaultBusy: false
     }
   },
   created() {
@@ -142,6 +145,10 @@ export default {
   },
   methods: {
     async prepareVault() {
+      if (this.vaultBusy) return
+      this.vaultBusy = true
+      this.vaultStep = 'checking'
+      this.vaultStatus = '正在检查设备端加密凭证模块…'
       try {
         this.vaultExists = await tokenManager.hasVault()
         if (this._destroyed) return
@@ -150,11 +157,15 @@ export default {
       } catch (error) {
         if (this._destroyed) return
         this.vaultStep = 'error'
-        this.vaultStatus = '加密凭证模块不可用，无法安全保存登录信息。'
-        logger.warn('OAuth credential vault is unavailable')
+        this.vaultStatus = '加密凭证模块不可用；请确认构建已包含 libjsapi_hypercredential.so。'
+        logger.warn('OAuth credential vault is unavailable', error)
       } finally {
         this.vaultBusy = false
       }
+    },
+    retryVaultDetection() {
+      if (this.vaultBusy) return
+      return this.prepareVault()
     },
     appendVaultDigit(digit) {
       if (this.vaultBusy || this.vaultStep === 'checking' || this.vaultStep === 'error'
@@ -204,7 +215,7 @@ export default {
         this.vaultStatus = this.vaultExists
           ? '密钥错误或凭证数据损坏，请重试。'
           : '无法启用加密凭证库，请检查设备环境。'
-        logger.warn('OAuth credential vault unlock failed')
+        logger.warn('OAuth credential vault unlock failed', error)
       } finally {
         this.vaultBusy = false
       }
@@ -216,7 +227,7 @@ export default {
         this.status = state.isSignedIn ? 'Outlook 账户已连接' : '尚未登录'
       } catch (error) {
         this.status = '无法读取登录状态，请检查设备存储'
-        logger.warn('OAuth login state restore failed')
+        logger.warn('OAuth login state restore failed', error)
       }
     },
     async connectOutlook() {
@@ -252,7 +263,7 @@ export default {
         this.status = code.indexOf('TOKEN_STORE_') === 0
           ? '设备令牌存储不可用，无法开始登录'
           : '无法开始授权，请检查 Client ID 和网络'
-        logger.warn('OAuth device authorization could not start')
+        logger.warn('OAuth device authorization could not start', error)
       } finally {
         this.authBusy = false
       }
@@ -343,7 +354,7 @@ export default {
         this.status = '已退出 Outlook 账户'
       } catch (error) {
         this.status = '无法清除已保存的登录信息'
-        logger.warn('OAuth sign-out could not clear stored credentials')
+        logger.warn('OAuth sign-out could not clear stored credentials', error)
       } finally {
         this.authBusy = false
       }
@@ -366,8 +377,10 @@ export default {
       if (this._pendingAuthorization && !this._pollInFlight) {
         this._resumePolling = false
         this.schedulePolling(this._pendingAuthorization.intervalMs)
-      } else if (!this._pendingAuthorization) {
+      } else if (!this._pendingAuthorization && this.vaultUnlocked) {
         this.restoreLoginState()
+      } else if (!this.vaultUnlocked && this.vaultStep === 'error') {
+        this.prepareVault()
       }
     },
     onDestroy() {

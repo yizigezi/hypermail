@@ -25,7 +25,9 @@
     "check": "aiot-cli check",
     "check:beta": "aiot-cli check -b",
     "test:falcon-request": "node tests/falcon-request.test.cjs",
-    "test:oauth": "node tests/oauth.test.cjs"
+    "test:oauth": "node tests/oauth.test.cjs",
+    "test:vault-gate": "node tests/vault-gate.test.cjs",
+    "test:runtime-packaging": "node tests/runtime-packaging.test.cjs"
   },
   "keywords": [
     "mail",

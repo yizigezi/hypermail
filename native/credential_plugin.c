@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Based on yizigezi/hyperbili-pen, revision afa909d86745d9645b0bf263ea0a79023dbb0770.
+ */
 #include "quickjs.h"
 #include "credential_store.h"
 #include "credential_plugin.h"

@@ -6,6 +6,9 @@ WORK="$ROOT/native/.build-credential"
 PREFIX="$WORK/target"
 OPENSSL_VERSION="3.5.4"
 TARGET="arm-linux-gnueabihf.2.23"
+TOOLCHAIN="arm-linux-gnueabihf-"
+OPENSSL_ARCHIVE="openssl-$OPENSSL_VERSION.tar.gz"
+OPENSSL_CHECKSUM="$OPENSSL_ARCHIVE.sha256"
 
 if command -v zig >/dev/null 2>&1; then
   ZIG_CMD=(zig)
@@ -20,13 +23,27 @@ mkdir -p "$WORK" "$PREFIX"
 cd "$WORK"
 
 if [ ! -d "openssl-$OPENSSL_VERSION" ]; then
-  curl -fL "https://www.openssl.org/source/openssl-$OPENSSL_VERSION.tar.gz" -o "openssl-$OPENSSL_VERSION.tar.gz"
-  tar xf "openssl-$OPENSSL_VERSION.tar.gz"
+  if [ ! -s "$OPENSSL_ARCHIVE" ] || [ ! -s "$OPENSSL_CHECKSUM" ]; then
+    rm -f "$OPENSSL_ARCHIVE" "$OPENSSL_CHECKSUM"
+    gh release download "openssl-$OPENSSL_VERSION" \
+      --repo openssl/openssl \
+      --pattern "$OPENSSL_ARCHIVE" \
+      --pattern "$OPENSSL_CHECKSUM" \
+      --dir "$WORK" \
+      --clobber
+  fi
+  expected="$(grep -Eo '[[:xdigit:]]{64}' "$OPENSSL_CHECKSUM" | head -n 1 | tr '[:upper:]' '[:lower:]')"
+  actual="$(sha256sum "$OPENSSL_ARCHIVE" | awk '{ print $1 }')"
+  if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
+    echo "OpenSSL source checksum verification failed" >&2
+    exit 1
+  fi
+  tar xf "$OPENSSL_ARCHIVE"
 fi
 
 CC="${ZIG_CMD[*]} cc -target $TARGET"
-AR="${AR:-ar}"
-RANLIB="${RANLIB:-ranlib}"
+AR="${TOOLCHAIN}ar"
+RANLIB="${TOOLCHAIN}ranlib"
 
 cd "$WORK/openssl-$OPENSSL_VERSION"
 if [ ! -f "$PREFIX/lib/libcrypto.a" ]; then

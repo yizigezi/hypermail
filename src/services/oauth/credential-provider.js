@@ -16,8 +16,10 @@ export class CredentialProvider {
   }
 
   async load(password) {
-    if (!(await this.exists())) return null
     const raw = await this._run('load', password)
+    if (typeof raw !== 'string') {
+      throw credentialError('CREDENTIAL_DATA_CORRUPT', 'Encrypted credential data is unreadable')
+    }
     try {
       return JSON.parse(raw)
     } catch (error) {
@@ -89,6 +91,7 @@ export class CredentialProvider {
     try {
       api = await this.modulePromise
     } catch (error) {
+      this.modulePromise = null
       throw credentialError('CREDENTIAL_UNAVAILABLE', 'Encrypted credential storage is unavailable')
     }
     if (!api || typeof api.submit !== 'function' || typeof api.poll !== 'function') {

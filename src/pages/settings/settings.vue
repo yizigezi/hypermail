@@ -31,7 +31,7 @@
       <div class="mail-security-card">
         <text class="mail-eyebrow">安全提示</text>
         <text class="mail-security-title">Microsoft Entra 公共客户端</text>
-        <text class="mail-security-description">不要在设备端保存 Client Secret。当前令牌文件未加密，仅供本地测试。</text>
+        <text class="mail-security-description">不要在设备端保存 Client Secret。刷新令牌由凭证密钥加密，并在启动时解锁；这不是硬件级安全保护。</text>
       </div>
     </div>
   </div>
