@@ -1,6 +1,6 @@
 # Third-party notices
 
-## HyperFile filesystem adapter and JSAPI binary
+## HyperFile filesystem adapter
 
 `src/utils/FileSystem/FileSystem.js` is adapted from
 [yizigezi/hyperfile](https://github.com/yizigezi/hyperfile), revision
